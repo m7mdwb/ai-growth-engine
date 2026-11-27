@@ -36,9 +36,11 @@ icp:
   # Derived from the job title by these rules, never from a vendor's seniority field. First match wins.
   seniority:
     - {match: [ceo, "chief executive", coo, "chief operating", cro, "chief revenue", cmo,
-               "chief marketing", cfo, "chief financial", founder, "co-founder", president],
+               "chief marketing", cfo, "chief financial", founder, "co-founder"],
        points: 25, label: exec}
     - {match: [vp, "vice president", "head of", director], points: 20, label: leader}
+    # After the leader rule on purpose: a bare "president" also matches "Vice President".
+    - {match: [president], points: 25, label: exec}
     - {match: [manager, lead], points: 10, label: manager}
     - {match: [specialist, coordinator, analyst, associate], points: 3, label: ic}
 
@@ -47,9 +49,10 @@ icp:
                "go-to-market", gtm], points: 20, label: Revenue operations}
     - {match: [marketing, growth, demand], points: 15, label: Marketing}
     - {match: [data, analytics, "business intelligence", finance], points: 12, label: Data and finance}
-    - {match: [ceo, "chief executive", founder, "co-founder", president, coo],
+    - {match: [ceo, "chief executive", founder, "co-founder", coo],
        points: 12, label: Executive sponsor}
     - {match: [sales, "customer success"], points: 8, label: Adjacent}
+    - {match: [president], points: 12, label: Executive sponsor}   # last: "Vice President, Sales" is Adjacent
 
   # Terms match the industry labels LinkedIn returns, not plain English.
   industry:

@@ -15,10 +15,11 @@ Field names below were read off live actor responses; the actor READMEs differ.
 from __future__ import annotations
 
 import re
+import unicodedata
 from urllib.parse import urlparse
 
 from .config import env
-from .cost import ActorRefused, Budget, apify_call, serper_search
+from .cost import ActorRefused, Budget, BudgetExhausted, apify_call, serper_search
 
 # Tried in order. The input key differs per actor, and a wrong key returns zero items with no error.
 PERSON_ACTORS = [
@@ -123,6 +124,8 @@ def scrape_person(url: str, budget: Budget) -> dict:
     for actor, key in PERSON_ACTORS:
         try:
             items = apify_call(actor, {key: [url]}, budget, what=f"person: {url[-34:]}")
+        except BudgetExhausted:
+            raise
         except ActorRefused as exc:
             refusals.append(f"{actor.split('~')[0]}: {exc}")
             continue
@@ -161,15 +164,23 @@ def scrape_company(url_or_name: str, budget: Budget) -> dict:
     }
 
 
+_TRANSLIT = str.maketrans({"ø": "o", "æ": "ae", "œ": "oe", "ß": "ss", "ł": "l", "đ": "d", "ð": "d", "þ": "th"})
+
+
+def _letters(s: str | None) -> str:
+    """Lowercase a-z only, accents dropped: 'Søren' and 'Smith-Jones' compare with soren@ and smithjones@."""
+    s = unicodedata.normalize("NFKD", (s or "").lower().translate(_TRANSLIT))
+    return re.sub(r"[^a-z]", "", s)
+
+
 def name_matches_mailbox(person: dict, email_local: str) -> bool | None:
     """Does the scraped name appear in the mailbox? None = nothing to compare, never a pass.
 
     The company check proves the organisation; this proves the person. Without it, a
     different employee of the same company reconciles as "verified".
     """
-    first = (person.get("first_name") or "").strip().lower()
-    last = (person.get("last_name") or "").strip().lower()
-    local = re.sub(r"[^a-z]", "", (email_local or "").lower())
+    first, last = _letters(person.get("first_name")), _letters(person.get("last_name"))
+    local = _letters(email_local)
     if not (first or last) or len(local) < 3:
         return None
     return any(len(n) >= 3 and n in local for n in (first, last))
@@ -194,9 +205,13 @@ def reconcile(person: dict, company: dict, email_domain: str, email_local: str =
             return {"verdict": "mismatch",
                     "on": "the company matches, but the profile is not this mailbox's owner",
                     "detail": f"scraped '{who}' at {site}, mailbox is '{email_local}@'"}
+        if name_ok is None:
+            # Nothing to compare the name with, so the profile could be any employee of this company.
+            return {"verdict": "unconfirmed",
+                    "on": "the company matches, but the mailbox or profile gives no name to confirm the person",
+                    "detail": f"{site} == {ed}"}
         return {"verdict": "verified",
-                "on": "company website matches the email domain"
-                      + (" and the profile name matches the mailbox" if name_ok else ""),
+                "on": "company website matches the email domain and the profile name matches the mailbox",
                 "detail": f"{site} == {ed}"}
 
     # Some companies email from a different domain than their website. Weaker, and labelled so.
@@ -293,8 +308,10 @@ def _lookup(lead: dict, domain: str, rec: dict, budget: Budget, note) -> None:
     note(f"company lookup: {target}")
     try:
         rec["company"] = scrape_company(target, budget)
-    except ActorRefused as exc:
-        note(f"SEAM: company scraper refused: {exc}")
-        rec["blocked"] = f"company scraper refused: {exc}"
+    except BudgetExhausted:
+        raise
+    except Exception as exc:  # noqa: BLE001 - a 403, timeout or network error is a seam, not a crash
+        note(f"SEAM: company scraper failed: {exc}")
+        rec["blocked"] = f"company scraper failed: {type(exc).__name__}: {str(exc)[:90]}"
     if not rec["company"]:
         note("no company record")

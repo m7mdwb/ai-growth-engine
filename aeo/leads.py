@@ -124,11 +124,17 @@ def growth(conn, domain: str, headcount: int | None, name: str | None, fit: FitD
             "detail": detail}
 
 
+def free_mail_reason(domain: str, fit: FitDefinition) -> str | None:
+    if domain in {x.lower() for x in fit.disq.get("free_email_domains", [])} | _enrich.FREE_MAIL:
+        return f"personal email domain ({domain}), no company behind it"
+    return None
+
+
 def disqualify(lead: dict, enriched: dict, fit: FitDefinition) -> str | None:
     d = fit.disq
-    domain = enriched.get("domain", "")
-    if domain in {x.lower() for x in d.get("free_email_domains", [])} | _enrich.FREE_MAIL:
-        return f"personal email domain ({domain}), no company behind it"
+    reason = free_mail_reason(enriched.get("domain", ""), fit)
+    if reason:
+        return reason
     # The self-written LinkedIn headline is left out on purpose: "student of the craft" is flattery.
     blob = " ".join(str(x or "") for x in (lead.get("note"), enriched.get("title")))
     role = next((r for r in d.get("blocked_roles", []) if _match(blob, [r])), None)
@@ -337,14 +343,14 @@ def process(lead: dict, fit: FitDefinition, budget: Budget, conn, on_note=None) 
     def stop(route_name: str, why: str, sla: int | None = None, dq: str | None = None) -> dict:
         return {**base, "route": route_name, "route_why": why, "sla_minutes": sla, "disqualified": dq}
 
-    reason = disqualify(lead, e, fit)
+    reason = free_mail_reason(e["domain"] or "", fit)   # about the address alone, so no record is involved
     if reason:
         return stop("disqualified", "Disqualifiers run before scoring and are absolute.", dq=reason)
 
     verdict = (rec["reconciliation"] or {}).get("verdict")
     if verdict == "mismatch":
         return stop(NEEDS_REVIEW, "The profile found does not reconcile with the email: "
-                    f"{rec['reconciliation']['detail']}. Probably a different person, so it goes "
+                    f"{rec['reconciliation']['on']}. Probably a different person, so it goes "
                     "to a human instead of the scorer.", sla=240)
     if rec.get("blocked"):
         return stop(NEEDS_REVIEW, f"Declared seam: {rec['blocked']}. That is about our tooling, "
@@ -352,6 +358,11 @@ def process(lead: dict, fit: FitDefinition, budget: Budget, conn, on_note=None) 
     if not rec["enriched"]:
         return stop(NEEDS_REVIEW, "Enrichment found nothing that reconciles. Scoring it would "
                     "invent a low number from missing data, so it goes to a human.", sla=240)
+
+    # Only a reconciled record gets this far, so a stranger's profile cannot disqualify the lead.
+    reason = disqualify(lead, e, fit)
+    if reason:
+        return stop("disqualified", "Disqualifiers run before scoring and are absolute.", dq=reason)
 
     g = growth(conn, e["domain"] or "", e["headcount"], e["company"], fit)
     total, breakdown, gaps = score(lead, e, fit, g)

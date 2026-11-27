@@ -75,3 +75,65 @@ def test_missing_keys_are_a_declared_seam(conn, monkeypatch):
     r = leads.process({"email": "a.b@real-company.example", "first_name": "A", "last_name": "B"},
                       FIT, FIT.budget(), conn)
     assert r["route"] == "needs_review" and "no lookup was made" in r["route_why"]
+
+
+def _keys(monkeypatch):
+    monkeypatch.setenv("SERPER_API_KEY", "x")
+    monkeypatch.setenv("APIFY_TOKEN", "x")
+    monkeypatch.setattr(enrich, "find_profile", lambda *a, **k: {"url": None, "query": "q"})
+    monkeypatch.setattr(enrich, "find_company_page", lambda *a, **k: None)
+
+
+def test_company_scrape_failure_is_a_seam_and_budget_still_propagates(conn, monkeypatch):
+    from aeo.cost import BudgetExhausted
+    _keys(monkeypatch)
+    lead = {"email": "a.b@real-company.example", "first_name": "A", "last_name": "B"}
+
+    def fail(*a, **k):
+        raise TimeoutError("read timed out")
+    monkeypatch.setattr(enrich, "scrape_company", fail)
+    r = leads.process(lead, FIT, FIT.budget(), conn)
+    assert r["route"] == "needs_review" and "TimeoutError" in r["route_why"]
+
+    def cap(*a, **k):
+        raise BudgetExhausted("cap")
+    monkeypatch.setattr(enrich, "scrape_company", cap)
+    with pytest.raises(BudgetExhausted):
+        leads.process(lead, FIT, FIT.budget(), conn)
+
+
+def test_a_strangers_profile_cannot_disqualify_the_lead(conn):
+    # The namesake works at another company that is below the headcount floor.
+    s = {**SAMPLES["kestrel-freight"],
+         "fixture": {"person": {"first_name": "Daniel", "last_name": "Weber", "title": "Director"},
+                     "company": {"name": "Tiny Co", "website": "https://tiny.example", "headcount": 3}}}
+    assert leads.process(s, FIT, FIT.budget(), conn)["route"] == "needs_review"
+
+
+def test_free_mail_still_disqualifies(conn):
+    r = leads.process({"email": "someone@gmail.com"}, FIT, FIT.budget(), conn)
+    assert r["route"] == "disqualified"
+
+
+def test_matching_company_with_nothing_to_compare_is_not_verified():
+    co = {"name": "Northwind", "website": "https://www.northwind.example"}
+    assert enrich.reconcile({"first_name": "Omar", "last_name": "Haddad"}, co, "northwind.example",
+                            "jd")["verdict"] == "unconfirmed"
+    assert enrich.reconcile({"title": "CEO"}, co, "northwind.example", "maya.lindqvist")["verdict"] == "unconfirmed"
+
+
+def test_names_are_normalised_like_the_mailbox():
+    assert enrich.name_matches_mailbox({"first_name": "Søren", "last_name": "Kjær"}, "soren.kjaer")
+    assert enrich.name_matches_mailbox({"first_name": "Anna", "last_name": "Smith-Jones"}, "asmithjones")
+    assert enrich.name_matches_mailbox({"first_name": "Łukasz", "last_name": "Weiß"}, "weiss")
+    assert enrich.name_matches_mailbox({"first_name": "José", "last_name": "Núñez"}, "jose.nunez")
+    assert enrich.name_matches_mailbox({"first_name": "Omar", "last_name": "Haddad"}, "maya.l") is False
+
+
+def test_vice_president_scores_as_leader_and_president_as_exec():
+    seniority = FIT.icp["seniority"]
+    assert leads._first_rule("Vice President, Sales", seniority)["label"] == "leader"
+    assert leads._first_rule("Vice President of Marketing", seniority)["label"] == "leader"
+    assert leads._first_rule("President", seniority)["label"] == "exec"
+    assert leads._first_rule("Founder and VP Sales", seniority)["label"] == "exec"
+    assert leads._first_rule("Vice President, Sales", FIT.icp["function"])["label"] == "Adjacent"
