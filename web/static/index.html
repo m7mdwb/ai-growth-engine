@@ -721,11 +721,11 @@ function flowA(d) {
       ${stage("free", "Domain check", "A personal mailbox stops here, before any paid call.", L.length)}
       ${exits([["Disqualified: personal mailbox", personal, "no paid calls made"]])}
       ${stage("paid", "Find and read the profile", "Serper proposes a LinkedIn profile; Apify reads the person and the company. Fictional samples use fixtures.", reached)}
-      ${stage("rules", "Disqualifiers", "Blocked roles, excluded industries and a headcount floor. Absolute.", reached)}
-      ${exits([["Disqualified: rule hit", Math.max(dq, 0), "not a lead"]])}
-      ${stage("rules", "Reconcile", "The company's website must match the email domain, and the profile name the mailbox.", reached - Math.max(dq, 0),
+      ${stage("rules", "Reconcile", "The company's website must match the email domain, and the profile name the mailbox.", reached,
         "A wrong record would score well, not badly, so a mismatch goes to a person.")}
-      ${exits([["Human review", review, "mismatch, nothing found, or a scraper refused"]])}
+      ${exits([["Human review", review, "mismatch, nothing to compare, nothing found, or a scraper refused"]])}
+      ${stage("rules", "Disqualifiers", "Blocked roles, excluded industries and a headcount floor, on reconciled records only.", reached - review)}
+      ${exits([["Disqualified: rule hit", Math.max(dq, 0), "not a lead"]])}
       ${stage("rules", "Score and route", "Arithmetic over the config. Fit and intent are separate gates.", count(l => l.score != null))}
       ${exits(["hot", "warm", "revisit_6mo", "hold"].map(r => [ROUTE_LABEL[r], routes[r] || 0, esc((d.routing.find(x => x.route === r) || {}).why || "")]))}
       ${stage("model", "Pain points and a first message", "The model must list the record facts it used; a draft that cites none is flagged.", count(l => l.message))}
