@@ -41,8 +41,8 @@ def _cite(url: str, title: str | None) -> dict:
     return {"url": url, "domain": domain_of(url), "title": title or ""}
 
 
-# Asked bare, the model runs web_search inside the code-execution tool and the answer
-# comes back with no citation objects. This only constrains how the tool is called.
+# Asked bare, the model may route web_search through code execution. Neither this nor the
+# allowed_callers setting below names a brand or shapes the answer.
 _DIRECT_SEARCH = "Answer the question directly using web search. Do not use the code execution tool."
 
 
@@ -54,7 +54,9 @@ def claude(query: str, cfg: Config) -> EngineResult:
     import anthropic
 
     ecfg = cfg.engines.get("claude", {})
-    tool = {"type": "web_search_20260209", "name": "web_search", "max_uses": 5}
+    # Direct calls only: when the model runs the search from code execution, the answer has no citations.
+    tool = {"type": "web_search_20260209", "name": "web_search", "max_uses": 5,
+            "allowed_callers": ["direct"]}
     if ecfg.get("country"):
         tool["user_location"] = {"type": "approximate", "country": ecfg["country"]}
     client = anthropic.Anthropic(api_key=key)
