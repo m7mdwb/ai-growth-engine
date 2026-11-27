@@ -88,13 +88,15 @@ def check() -> int:
     if shipped - _sample_emails():
         problems.append(f"lead rows that are not samples: {sorted(shipped - _sample_emails())}")
 
+    sample_domains = tuple(e.split("@")[1] for e in _sample_emails())
     for name, data in (("demo.db", blob), ("report.html", html)):
         if b"linkedin.com/in/" in data:
             problems.append(f"{name}: a LinkedIn profile URL")
         for m in EMAIL_RE.findall(data):
             addr = m.decode("utf-8", "replace")
-            if not addr.lower().endswith(".example"):
-                problems.append(f"{name}: an address outside .example: {addr}")
+            # Database records run together, so the match can run past the domain: compare its start.
+            if not addr.lower().split("@")[1].startswith(sample_domains):
+                problems.append(f"{name}: an address outside the sample domains: {addr}")
 
     # Name parts and mailboxes of every non-sample lead in any local working database.
     for other in sorted((ROOT / "data").glob("*.db")):

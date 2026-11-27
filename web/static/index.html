@@ -447,7 +447,7 @@ function sourceGap(g, brand) {
   if (!g || !g.kinds || !g.kinds.length) return "";
   return `<section>
     <h2>What the answers cite on the ${plural(g.lost_queries, "question")} ${esc(brand)} lost</h2>
-    <p class="sub">Each cited domain is sorted into a kind of source by a lookup table in the config, not by a model.
+    <p class="sub">Each cited domain is sorted into a kind of source by a lookup table in the config. No model is involved.
       This is the list of places to earn a mention.</p>
     <div class="kinds">${g.kinds.map(k => `<div class="kind ${k.we_appear ? "ours" : ""}">
       <div class="kind-h"><b>${esc(k.label)}</b><span>${plural(k.citations, "citation")}</span></div>
@@ -671,7 +671,7 @@ function leadForm(m) {
     <div class="lf">
       <input id="lf-first" aria-label="First name" placeholder="First name" autocomplete="off">
       <input id="lf-last" aria-label="Surname" placeholder="Surname" autocomplete="off">
-      <input id="lf-email" aria-label="Work email" placeholder="name@company.com" autocomplete="off">
+      <input id="lf-email" aria-label="Work email" placeholder="Work email" autocomplete="off">
       <button id="lf-go" class="primary">Look up</button>
     </div>
     <p class="sub" style="margin-bottom:8px">First-party behaviour normally arrives with the form fill. Tick what this lead did:</p>
