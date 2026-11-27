@@ -6,7 +6,7 @@ Rebuilt in November 2026 from an earlier prototype I made in August; the history
 
 ## Run it
 
-**10 seconds, nothing to install.** Download [`docs/report.html`](docs/report.html) and open it in a browser. It is one file with the data baked in. All four tabs work. Lead names, emails and drafts are redacted in this export.
+**10 seconds, nothing to install.** Open the [report online](https://m7mdwb.github.io/ai-growth-engine/report.html), or download [`docs/report.html`](docs/report.html) and open it in a browser. It is one file with the data baked in. All four tabs work. Lead names, emails and drafts are redacted in this export.
 
 **60 seconds, the app with the shipped demo data.** Needs Python 3.12 or newer.
 
@@ -81,8 +81,8 @@ name + work email
   -> domain check            personal mailbox: disqualified, no paid call
   -> Serper                  proposes a LinkedIn profile
   -> Apify                   reads the person, then the company
-  -> disqualifiers           blocked roles, excluded industries, headcount floor
   -> reconcile               company website vs email domain, profile name vs mailbox
+  -> disqualifiers           blocked roles, excluded industries, headcount floor (reconciled records only)
   -> score and route         arithmetic over config/leads.yaml
   -> draft                   the model infers pain points and writes a first message
 ```
