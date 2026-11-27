@@ -67,3 +67,11 @@ def test_growth_needs_a_second_reading(conn):
     conn.execute("UPDATE company_snapshots SET observed_at = '2020-01-01T00:00:00+00:00'")
     g = leads.growth(conn, "a.example", 115, "A", FIT)
     assert g["known"] and g["pct"] == 15.0 and g["label"] == "growing fast"
+
+
+def test_missing_keys_are_a_declared_seam(conn, monkeypatch):
+    for k in ("SERPER_API_KEY", "EXA_API_KEY", "APIFY_TOKEN"):
+        monkeypatch.delenv(k, raising=False)
+    r = leads.process({"email": "a.b@real-company.example", "first_name": "A", "last_name": "B"},
+                      FIT, FIT.budget(), conn)
+    assert r["route"] == "needs_review" and "no lookup was made" in r["route_why"]

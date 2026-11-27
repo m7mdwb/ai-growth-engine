@@ -76,7 +76,8 @@ say so plainly: the work is earning placements there, not editing {brand}'s own 
 - `measure_with` names a number this dashboard reports: the N-of-{out_of} count, \
 citation share, the competitor list or the cited-domain ranking.
 - For `seo_verdict`, use only the overlap figure. If the sample is too small, say so.
-- Recommend nothing whose effect a re-run of this tool could not show."""
+- Recommend nothing whose effect a re-run of this tool could not show.
+- Plain punctuation: no em dashes."""
 
 
 def _fmt_kinds(gap: dict) -> str:

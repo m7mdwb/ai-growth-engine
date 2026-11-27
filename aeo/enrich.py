@@ -17,6 +17,7 @@ from __future__ import annotations
 import re
 from urllib.parse import urlparse
 
+from .config import env
 from .cost import ActorRefused, Budget, apify_call, serper_search
 
 # Tried in order. The input key differs per actor, and a wrong key returns zero items with no error.
@@ -259,6 +260,12 @@ def enrich(lead: dict, budget: Budget, on_note=None) -> dict:
 
 
 def _lookup(lead: dict, domain: str, rec: dict, budget: Budget, note) -> None:
+    missing = [k for k, ok in (("SERPER_API_KEY or EXA_API_KEY", env("SERPER_API_KEY") or env("EXA_API_KEY")),
+                               ("APIFY_TOKEN", env("APIFY_TOKEN"))) if not ok]
+    if missing:
+        rec["blocked"] = f"no {' and no '.join(missing)} set, so no lookup was made"
+        note(f"SEAM: {rec['blocked']}")
+        return
     found = find_profile(lead.get("first_name", ""), lead.get("last_name", ""), domain, budget)
     if not found["url"]:
         note(f"no LinkedIn profile found for {found['query']}")
