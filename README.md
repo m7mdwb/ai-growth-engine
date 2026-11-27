@@ -36,19 +36,20 @@ One collection on 27 November 2026, asked as a user in the Netherlands, on Claud
 
 The apps named most often were YNAB (22 readings), Spendee (15), Wallet by BudgetBakers (14) and Monarch Money (13).
 
-On the seven lost questions, the answers cited 150 sources:
+On the seven lost questions, the answers cited 150 sources. Each domain is sorted by a lookup table in the config, which I extended by hand after the run:
 
 | Kind of source | Citations | Top domains |
 |---|---|---|
-| Independent blogs, listicles and roundups | 116 | blog.send.win, joingerald.com, envelopebudgeting.com, quicken.com, ramseysolutions.com |
-| Community and social | 14 | reddit.com, youtube.com, facebook.com, quora.com |
-| A competitor's own site | 11 | rocketmoney.com, monarch.com, lunchmoney.app, ynab.com |
-| Major press and finance media | 7 | forbes.com, cnbc.com, which.co.uk |
-| App stores and review sites | 2 | play.google.com, apps.apple.com |
+| Other apps', banks' and vendors' own sites | 62 | joingerald.com, quicken.com, ramseysolutions.com, expense-budget-tracker.com, monavio.app |
+| Blogs, roundups and other unclassified sites | 40 | blog.send.win, envelopebudgeting.com, thebrandsandbands.com, robberger.com, phroogal.com |
+| A tracked competitor's own site | 15 | rocketmoney.com, monarch.com, emma-app.com, lunchmoney.app, copilot.money |
+| Community and social | 15 | reddit.com, youtube.com, facebook.com, open.spotify.com, quora.com |
+| Major press and finance media | 12 | forbes.com, cnbc.com, tomsguide.com, usnews.com, which.co.uk |
+| App stores, review and comparison sites | 6 | play.google.com, apps.apple.com, saasworthy.com, alternativeto.net |
 
-So most of the gap sits on third-party roundups. On the Google side, 54 of the 87 domains the AI Overviews cited (62%) also ranked organically for the same question, so classic SEO work on those roundups carries over. The recommendations on the page follow from these tables, and all 33 domains they quote as evidence were checked against the run's citations.
+The largest block is other companies' own guides and comparison pages, so on these questions Bilance is competing with other apps' content as much as with third-party reviews. On the Google side, 48 of the 80 domains the AI Overviews cited on benchmark questions (60%) also ranked organically for the same question, so ordinary SEO carries over. The recommendations on the page follow from these tables, and all 60 domains they quote as evidence were checked against the run's citations.
 
-Read it with its limits: one day, two engines, ten questions. In this run, 5 of the 20 Claude answers came back with search results but no citation objects, because the model routed its searches through code execution. Those readings could be mentioned but never linked. A later commit restricts the search tool to direct calls, which fixed it on a retest, but this run predates the fix. The run cost $3.38 in API usage, $3.29 of it Claude and $0.09 Apify.
+Read it with its limits: one day, two engines, ten questions. In this run, 5 of the 20 Claude answers came back with search results but no citation objects, because the model routed its searches through code execution. Those readings could be mentioned but never linked. The AI Overviews text can also include the titles of its source cards, so a brand named only in a card title still counts as mentioned. A later commit restricts the search tool to direct calls, which fixed it on a retest, but this run predates the fix. The run cost $3.38 in API usage, $3.29 of it Claude and $0.09 Apify.
 
 ## AI visibility: how it works
 
