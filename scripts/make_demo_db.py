@@ -67,6 +67,8 @@ def build(src: Path, run_id: int | None, lead_run_id: int | None) -> None:
 
     conn = sqlite3.connect(DEMO)
     conn.execute("PRAGMA journal_mode = DELETE")   # db.connect switched it to WAL
+    conn.execute("DELETE FROM sqlite_sequence")   # its counts reveal how many rows were deleted
+    conn.commit()
     conn.execute("VACUUM")
     conn.close()
     print(f"built {DEMO.name} from run {run_id} and lead run {lead_run_id}, and {REPORT.relative_to(ROOT)}")

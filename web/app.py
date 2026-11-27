@@ -11,9 +11,11 @@ import os
 import sys
 import threading
 from pathlib import Path
+from urllib.parse import urlparse
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -22,6 +24,21 @@ from aeo.engines import ENGINE_LABELS, ENGINES  # noqa: E402
 
 app = FastAPI(title="AI growth engine")
 INDEX = Path(__file__).parent / "static" / "index.html"
+LOCAL_HOSTS = ["127.0.0.1", "localhost"]
+
+# DNS rebinding: a page on another name that resolves to 127.0.0.1 is refused by Host.
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=LOCAL_HOSTS)
+
+
+@app.middleware("http")
+async def refuse_cross_origin_writes(request: Request, call_next):
+    """CSRF: a POST from another site is a simple request, so check its Origin. No Origin = not a browser form."""
+    origin = request.headers.get("origin")
+    if request.method not in ("GET", "HEAD", "OPTIONS") and origin is not None:
+        u = urlparse(origin)
+        if u.scheme != "http" or u.hostname not in LOCAL_HOSTS:
+            return JSONResponse({"error": "cross-origin request refused"}, status_code=403)
+    return await call_next(request)
 
 # One job at a time: a collection, a lead batch or a lookup. `stages` streams a live trace.
 _state: dict = {"running": False, "log": [], "step": 0, "steps": 0, "stages": []}
@@ -132,7 +149,7 @@ def api_status() -> JSONResponse:
 @app.post("/api/export")
 def api_export() -> JSONResponse:
     path = report.export(config.ROOT / "out" / "report.html")
-    return JSONResponse({"path": str(path)})
+    return JSONResponse({"path": path.relative_to(config.ROOT).as_posix()})
 
 
 @app.get("/api/leads")

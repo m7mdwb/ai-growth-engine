@@ -2,7 +2,7 @@
 
 Two growth tools in one small app. The first measures how a brand shows up in AI assistant answers for a fixed set of buyer questions, and what the answers that leave it out cite instead. The second takes an inbound lead, checks who it really is, scores it on written rules, routes it and drafts a first message.
 
-It is a prototype I built in August 2026 and later generalised. The example brand is Bilance, a European budgeting app, chosen because it is a real challenger in a crowded category. This project has no affiliation with Bilance.
+Rebuilt in November 2026 from an earlier prototype I made in August; the history starts at this public version. The two tools sit together because both answer where demand comes from and what to do with it next. The example brand is Bilance, a European budgeting app, chosen because it is a real challenger in a crowded category. This project has no affiliation with Bilance.
 
 ## Run it
 
@@ -25,7 +25,7 @@ python -m aeo.run --limit 2 --engine claude   # a cheap rehearsal
 python -m aeo.run                     # a full collection, about $3
 python -m aeo.leads                   # the five fictional sample leads, about $0.10
 python -m aeo.report                  # standalone HTML to out/report.html
-python -m pytest -q                   # offline tests, no keys
+pip install pytest && python -m pytest -q   # offline tests, no keys
 ```
 
 ## The example result
