@@ -1,0 +1,12 @@
+# Binaries are never line-ending converted; a converted SQLite file fails to open.
+*.db    binary
+*.png   binary
+*.jpg   binary
+
+*.py    text eol=lf
+*.md    text eol=lf
+*.yaml  text eol=lf
+*.yml   text eol=lf
+*.html  text eol=lf
+*.txt   text eol=lf
+*.json  text eol=lf

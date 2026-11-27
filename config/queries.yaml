@@ -1,0 +1,167 @@
+# The measurement contract for the AI-visibility monitor.
+#
+# Everything that decides what gets measured lives here. Editing the queries, the
+# brand rules, the seeds or the owned domains changes `query_set_hash`, and runs
+# under different hashes are never drawn on one trend line.
+#
+# Example brand: Bilance, a European budgeting app (bilanceapp.com). Facts below
+# come from its public website. This project is not affiliated with Bilance.
+
+brand:
+  name: Bilance
+  # Shown to the recommendation model. Not part of the hash.
+  description: >
+    Bilance is a budgeting and personal-finance app from Bilance Technology OÜ in
+    Estonia, for users in the EU and EEA. It syncs read-only with bank accounts
+    through GoCardless and Enable Banking, sorts transactions with AI, and has
+    budgets, savings tracking, recurring-payment tracking, net worth, shared
+    finances for partners and an AI chat that answers questions about your money.
+  # Matched case-insensitively on word boundaries, so "balance" never matches.
+  # A separate app called "Balance" exists; it is not this brand and is not seeded.
+  aliases:
+    - Bilance app
+    - bilanceapp
+  # A bare "Bilance" counts only near one of these words. In Czech and Slovak,
+  # "bilance" is an ordinary word for a financial balance.
+  ambiguous:
+    - term: Bilance
+      requires_context: [app, budget, budgeting, spending, expense, finance, money, bank]
+
+domains:
+  owned:
+    - bilanceapp.com
+    - bilance.app
+  # Lookup table for the source gap. Unlisted domains count as editorial.
+  source_kinds:
+    review_platform: [apps.apple.com, play.google.com, trustpilot.com, g2.com, capterra.com,
+                      getapp.com, producthunt.com, appadvice.com, justuseapp.com]
+    community: [reddit.com, quora.com, x.com, twitter.com, facebook.com, linkedin.com,
+                youtube.com, tiktok.com, medium.com, news.ycombinator.com]
+    major_publisher: [nerdwallet.com, moneysavingexpert.com, which.co.uk, forbes.com,
+                      investopedia.com, theguardian.com, ft.com, bbc.co.uk, cnbc.com,
+                      businessinsider.com, techcrunch.com, theverge.com, wired.com,
+                      independent.co.uk, telegraph.co.uk, nytimes.com, sifted.eu, finextra.com]
+
+# Named apps. Each alias is matched case-insensitively on word boundaries, so a
+# generic word ("wallet", "buddy") is never used alone as an alias.
+competitor_seeds:
+  - name: YNAB
+    aliases: [YNAB, You Need A Budget]
+  - Emma
+  - Snoop
+  - name: Monarch Money
+    aliases: [Monarch Money, Monarch]
+  - Revolut
+  - Monzo
+  - name: Wallet by BudgetBakers
+    aliases: [BudgetBakers, Wallet by BudgetBakers]
+  - Spendee
+  - name: Buddy
+    aliases: [Buddy app, Buddy budget]
+  - name: Copilot Money
+    aliases: [Copilot Money]
+  - Rocket Money
+  - PocketGuard
+  - Goodbudget
+  - Lunch Money
+  - Finanzguru
+  - Moneyhub
+  - Toshl
+  - Plum
+  - N26
+  - Fintonic
+  - name: "Bankin'"
+    aliases: [Bankin]
+
+engines:
+  claude:
+    enabled: true
+    live: true
+    model: claude-sonnet-5
+    max_tokens: 4000
+    country: NL           # web search runs as if from the Netherlands
+  ai_overviews:
+    enabled: true
+    live: true            # via Apify; a declared seam without APIFY_TOKEN
+    country: nl
+  chatgpt:
+    enabled: true
+    live: false           # declared seam
+  perplexity:
+    enabled: true
+    live: false           # declared seam
+
+recommendations:
+  model: claude-opus-5
+  max_tokens: 8000
+
+# The score is arithmetic over measurements already on the page. A component that
+# cannot be measured is left out of the denominator, never scored as zero.
+score:
+  components:
+    presence:
+      label: Presence
+      points: 40
+      why: Benchmark queries where the brand was cited or mentioned, out of those measured.
+    citation_quality:
+      label: Citation quality
+      points: 30
+      why: Benchmark queries where the answer linked the brand's own site.
+    citation_share:
+      label: Citation share
+      points: 20
+      why: Share of all sources cited on benchmark queries that are the brand's own domains.
+    answer_rank:
+      label: Answer rank
+      points: 10
+      why: Where the brand sits among the apps named, on answers that named it.
+  rank_floor: 5
+
+run:
+  repeats: 3            # answers vary between calls, so one sample is not a measurement
+  repeat_subset: 4      # only the first 4 queries are repeated, to keep a run cheap
+  max_usd: 5.00         # the collector stops before spending past this
+
+# Ten questions a European user might ask an assistant before they know any app's
+# name. Reported as a count: "appears in N of 10". Branded queries sit below as
+# controls and are never part of the count.
+queries:
+  - id: q01
+    text: best budgeting app in Europe
+    intent: category
+  - id: q02
+    text: best app to track spending across all my bank accounts
+    intent: category
+  - id: q03
+    text: best budgeting app that connects to European banks
+    intent: category
+  - id: q04
+    text: how do I start budgeting when my money is spread across several banks
+    intent: problem
+  - id: q05
+    text: how can my partner and I manage a shared household budget
+    intent: problem
+  - id: q06
+    text: how do I keep track of all my subscriptions and recurring payments
+    intent: problem
+  - id: q07
+    text: best YNAB alternative in Europe
+    intent: comparison
+  - id: q08
+    text: is there a good alternative to Emma or Snoop outside the UK
+    intent: comparison
+  - id: q09
+    text: is there a budgeting app with an AI assistant I can ask about my spending
+    intent: ai
+  - id: q10
+    text: is it safe to connect my bank account to a budgeting app
+    intent: trust
+
+  - id: c01
+    text: what is the Bilance app
+    intent: branded
+    benchmark: false
+  - id: c02
+    text: Bilance budgeting app reviews
+    intent: branded
+    benchmark: false
