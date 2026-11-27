@@ -1,0 +1,211 @@
+# The qualification policy for the lead engine.
+#
+# EXAMPLE ICP. A made-up B2B SaaS seller: a revenue-analytics product sold to
+# mid-market companies, bought by RevOps, marketing ops and data leaders. Edit
+# `seller` and `icp` for a real product.
+#
+# Scoring is arithmetic over this file. The model writes the first message; it
+# never decides the score, the route or the SLA.
+
+seller:
+  name: Example SaaS
+  offer: >
+    A revenue-analytics platform for mid-market B2B companies. It joins CRM,
+    billing and product-usage data so revenue, marketing and finance teams work
+    from one pipeline and attribution view.
+
+icp:
+  headcount:
+    # Banded, because enrichment sources disagree on headcount by 2-3x.
+    why: Enrichment sources disagree on headcount, so it is scored in bands, never as an exact number.
+    bands:
+      - {min: 50,   max: 199,    points: 8,  label: "Small team, usually one ops generalist"}
+      - {min: 200,  max: 999,    points: 20, label: "Mid-market, a dedicated RevOps function"}
+      - {min: 1000, max: 4999,   points: 25, label: "Upper mid-market, several teams share one pipeline"}
+      - {min: 5000, max: 999999, points: 12, label: "Enterprise, long procurement"}
+
+  headcount_growth:
+    why: Hiring is the cheapest honest sign of expansion. It needs two readings at least min_days apart.
+    min_days: 7
+    bands:
+      - {min_pct: 10.0,   points: 20, label: "growing fast"}
+      - {min_pct: 3.0,    points: 12, label: "growing"}
+      - {min_pct: -2.0,   points: 4,  label: "stable"}
+      - {min_pct: -100.0, points: 0,  label: "shrinking"}
+
+  # Derived from the job title by these rules, never from a vendor's seniority field. First match wins.
+  seniority:
+    - {match: [ceo, "chief executive", coo, "chief operating", cro, "chief revenue", cmo,
+               "chief marketing", cfo, "chief financial", founder, "co-founder", president],
+       points: 25, label: exec}
+    - {match: [vp, "vice president", "head of", director], points: 20, label: leader}
+    - {match: [manager, lead], points: 10, label: manager}
+    - {match: [specialist, coordinator, analyst, associate], points: 3, label: ic}
+
+  function:
+    - {match: [revops, "revenue operations", "sales operations", "marketing operations",
+               "go-to-market", gtm], points: 20, label: Revenue operations}
+    - {match: [marketing, growth, demand], points: 15, label: Marketing}
+    - {match: [data, analytics, "business intelligence", finance], points: 12, label: Data and finance}
+    - {match: [ceo, "chief executive", founder, "co-founder", president, coo],
+       points: 12, label: Executive sponsor}
+    - {match: [sales, "customer success"], points: 8, label: Adjacent}
+
+  # Terms match the industry labels LinkedIn returns, not plain English.
+  industry:
+    - {match: [software, saas, "technology, information and internet", "it services",
+               "computer software", internet], points: 15}
+    - {match: [financial, fintech, "financial services", insurance], points: 12}
+    - {match: [marketing, advertising, "e-commerce", retail], points: 8}
+
+  # What the lead did. First-party, current and free, so weighted heavily.
+  intent:
+    - {signal: requested_demo,     points: 30, label: "Requested a demo"}
+    - {signal: started_trial,      points: 25, label: "Started a free trial"}
+    - {signal: pricing_page,       points: 15, label: "Visited pricing"}
+    - {signal: webinar_attended,   points: 12, label: "Attended a webinar"}
+    - {signal: webinar_registered, points: 6,  label: "Registered for a webinar, did not attend"}
+    - {signal: content_download,   points: 5,  label: "Downloaded content"}
+
+# Checked before scoring, and absolute: a strong profile never outvotes these.
+disqualifiers:
+  free_email_domains: [gmail.com, yahoo.com, hotmail.com, outlook.com, icloud.com,
+                       proton.me, protonmail.com, gmx.de, web.de, aol.com, live.com]
+  blocked_roles: [student, intern, "job seeker", unemployed, "looking for"]
+  blocked_industries: [education]
+  min_headcount: 50
+
+# Never asked of a model or any source: unobtainable for private companies, and a
+# model asked for them invents a fluent number.
+never_guessed: [revenue, valuation, funding_total]
+
+# Fit and intent are separate gates. A big company with the right title is not a buying signal.
+routing:
+  - {min_score: 70, min_intent: 25, route: hot, sla_minutes: 5,
+     why: "Fit and intent both clear the bar. Speed to lead matters most here."}
+  - {min_score: 45, route: warm, sla_minutes: 1440,
+     why: "Real fit, weaker intent. A human touch within a day."}
+  - {min_score: 20, route: revisit_6mo, sla_minutes: null,
+     why: "Plausible fit, no buying signal yet. Re-scored in six months, when headcount growth is also measurable."}
+  - {min_score: 0, route: hold, sla_minutes: null,
+     why: "Insufficient fit. Held, not deleted, so the policy can be re-tested against it."}
+
+enrichment:
+  strategy: >
+    Waterfall, cheapest source first. No single provider resolves every inbound
+    lead, and a lead that does not resolve goes to a human instead of being scored
+    as a zero.
+  caps:
+    apify_calls: 12
+    serper_calls: 14
+    apify_usd_per_call: 0.10
+  waterfall:
+    - {provider: First-party form, status: live, cost: free,
+       gives: "name, work email, self-declared role, behaviour",
+       why: "Already ours and more current than anything bought."}
+    - {provider: Domain heuristics, status: live, cost: free,
+       gives: "company domain, free-mail detection",
+       why: "Catches a personal mailbox before a paid call is spent on it."}
+    - {provider: Serper (Google), status: live, cost: "about $0.001 per query",
+       gives: "the LinkedIn profile URL behind a name and employer",
+       why: "Only proposes a profile. Reconciliation decides whether it is the right person."}
+    - {provider: "Apify: LinkedIn profile scraper", status: live, cost: "about $0.01 per profile",
+       gives: "current title, employer, tenure, location",
+       why: "The structured title is the fact; the self-written headline is not."}
+    - {provider: "Apify: LinkedIn company scraper", status: live, cost: "about $0.01 per company",
+       gives: "employee count, industry, website, HQ, description",
+       why: "The website is what reconciles the record against the email domain."}
+    - {provider: EU contact data with consent status, status: not built, cost: enterprise,
+       gives: "phone-verified contacts, do-not-contact screening",
+       why: "Needed before outbound in the EU, where lawful basis has to be documented."}
+  fields:
+    - {field: company_domain, source: "the email address",
+       verify: "not a free-mail provider", risk: "every later fact belongs to the wrong company"}
+    - {field: linkedin_profile, source: "Serper, then reconciled",
+       verify: "employer website matches the email domain and the name matches the mailbox",
+       risk: "the top hit for a common name is often a different real person"}
+    - {field: headcount, source: "LinkedIn company page",
+       verify: "banded, never exact", risk: "an exact figure moves the score when the vendor updates"}
+    - {field: headcount_growth, source: "two snapshots at least min_days apart",
+       verify: "unknown until a second sighting; scores zero and says so",
+       risk: "LinkedIn publishes no history, so a one-scrape growth figure is invented"}
+    - {field: "revenue, valuation, funding", source: "not collected",
+       verify: "never asked for", risk: "a model invents specific, unfalsifiable numbers"}
+    - {field: seniority and function, source: "derived from the title by the rules above",
+       verify: "deterministic and versioned in this file",
+       risk: "a vendor's taxonomy would change our score when we change vendor"}
+
+drafting:
+  model: claude-opus-5
+  max_tokens: 2400
+  max_pain_points: 3
+
+# Five FICTIONAL sample leads. The people, companies and `.example` domains are
+# invented. Each carries a `fixture` record in place of a live lookup, so the batch
+# run makes no search or scraping calls and goes through the same gates as a live lead.
+samples:
+  - email: maya.lindqvist@northwind-analytics.example
+    first_name: Maya
+    last_name: Lindqvist
+    source: requested_demo
+    signals: [requested_demo, pricing_page]
+    note: "Asked for a demo after reading the attribution guide."
+    fixture:
+      person: {first_name: Maya, last_name: Lindqvist, title: "Head of Revenue Operations",
+               headline: "RevOps at Northwind Analytics", tenure: "2 years"}
+      company: {name: Northwind Analytics, website: "https://northwind-analytics.example",
+                headcount: 640, industry: "Software Development", hq: "Rotterdam, Netherlands",
+                description: "B2B product-analytics software for e-commerce teams in Europe."}
+
+  - email: tom.okafor@larkfield-commerce.example
+    first_name: Tom
+    last_name: Okafor
+    source: webinar
+    signals: [webinar_registered]
+    note: "Registered for the pipeline webinar, did not attend."
+    fixture:
+      person: {first_name: Tom, last_name: Okafor, title: "VP Marketing",
+               headline: "Marketing at Larkfield Commerce", tenure: "1 year"}
+      company: {name: Larkfield Commerce, website: "https://larkfield-commerce.example",
+                headcount: 2300, industry: "Retail", hq: "Manchester, United Kingdom",
+                description: "Online retailer of home and garden goods."}
+
+  - email: ines.carvalho@brightpath-studio.example
+    first_name: Ines
+    last_name: Carvalho
+    source: content_download
+    signals: [content_download]
+    note: "Downloaded the RevOps checklist."
+    fixture:
+      person: {first_name: Ines, last_name: Carvalho, title: "Founder",
+               headline: "Founder, Brightpath Studio", tenure: "4 years"}
+      company: {name: Brightpath Studio, website: "https://brightpath-studio.example",
+                headcount: 14, industry: "Design Services", hq: "Porto, Portugal",
+                description: "A small brand and web design studio."}
+
+  - email: d.weber@kestrel-freight.example
+    first_name: Daniel
+    last_name: Weber
+    source: started_trial
+    signals: [started_trial]
+    note: "Started a trial, connected one CRM."
+    fixture:
+      # Search proposed a namesake at another company: reconciliation must catch it.
+      person: {first_name: Daniel, last_name: Weber, title: "Director of Sales Operations",
+               headline: "Sales ops", tenure: "3 years"}
+      company: {name: Halden Logistics, website: "https://halden-logistics.example",
+                headcount: 1200, industry: "Transportation, Logistics, Supply Chain and Storage",
+                hq: "Hamburg, Germany", description: "Freight forwarding across Northern Europe."}
+
+  - email: sara.nilsen@fjordline-software.example
+    first_name: Sara
+    last_name: Nilsen
+    source: newsletter
+    signals: []
+    note: "Newsletter signup."
+    fixture:
+      person: {first_name: Sara, last_name: Nilsen, title: "Marketing Analyst",
+               headline: "Analytics and growth", tenure: "8 months"}
+      company: {name: Fjordline Software, website: "https://fjordline-software.example",
+                headcount: 150, industry: "Software Development", hq: "Bergen, Norway",
+                description: "Scheduling software for clinics."}
