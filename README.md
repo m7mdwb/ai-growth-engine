@@ -88,7 +88,7 @@ name + work email
 ```
 
 - **Rules decide, the model writes.** The score is arithmetic over `config/leads.yaml`, so the same lead scores the same every time and every point shows its source. The model never sets the score, the route or the SLA.
-- **Search only proposes.** The top hit for a name is often a different real person, whose record would score well. A record is accepted only if the company's website matches the email domain and the profile name matches the mailbox. A mismatch goes to a person.
+- **Search only proposes.** The top hit for a name is often a different real person, whose record would score well. A record is accepted only if the company's website matches the email domain and the profile name matches the mailbox. A mismatch, or a profile with no name to compare, goes to a person.
 - **Fit and intent are separate gates.** A large company with the right title cannot route hot without first-party behaviour such as a demo request.
 - **Unknown is not zero.** A factor that could not be measured is listed as a gap. Revenue, valuation and funding are never asked of any source or model.
 - **Headcount growth needs two readings.** Each lookup stores a snapshot, and growth is computed once a second reading at least seven days older exists.
