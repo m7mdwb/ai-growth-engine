@@ -11,7 +11,6 @@ import os
 import sys
 import threading
 from pathlib import Path
-from urllib.parse import urlparse
 
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse
@@ -32,11 +31,13 @@ app.add_middleware(TrustedHostMiddleware, allowed_hosts=LOCAL_HOSTS)
 
 @app.middleware("http")
 async def refuse_cross_origin_writes(request: Request, call_next):
-    """CSRF: a POST from another site is a simple request, so check its Origin. No Origin = not a browser form."""
+    """CSRF: a POST from another site is a simple request, so check its Origin. No Origin = not a browser form.
+
+    The Origin must equal scheme, host and port of this very request, so another local app on
+    127.0.0.1:8000 cannot write to this one on 3010."""
     origin = request.headers.get("origin")
     if request.method not in ("GET", "HEAD", "OPTIONS") and origin is not None:
-        u = urlparse(origin)
-        if u.scheme != "http" or u.hostname not in LOCAL_HOSTS:
+        if origin.lower() != f"{request.url.scheme}://{request.headers.get('host', '')}".lower():
             return JSONResponse({"error": "cross-origin request refused"}, status_code=403)
     return await call_next(request)
 
