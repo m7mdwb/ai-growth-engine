@@ -13,7 +13,7 @@
   --ink:#111418; --ink-2:#454b54; --muted:#5f6670;
   --line:#dfe2e7; --line-2:#c7ccd4;
   --accent:#1f5fae; --accent-ink:#ffffff; --accent-soft:#e6eef8;
-  --good:#17803d; --good-soft:#e5f3ea;
+  --good:#146c34; --good-soft:#e5f3ea;
   --warn:#9a5b00; --warn-soft:#fbf0dc;
   --bad:#b42318; --bad-soft:#fbe9e7;
   --model:#6941c6;
@@ -84,6 +84,7 @@ section{background:var(--card);border:1px solid var(--line);border-radius:12px;p
 h2{font-size:18px;font-weight:650;line-height:1.3;margin-bottom:6px}
 h3{font-size:15px;font-weight:650;margin:20px 0 6px}
 .sub{font-size:14px;color:var(--ink-2);margin-bottom:16px;max-width:68ch}
+p{text-wrap:pretty}
 .empty{text-align:center;color:var(--muted);padding:48px 0;font-size:15px}
 
 .callout{background:var(--sunk);border-radius:8px;padding:12px 16px;font-size:14px;color:var(--ink-2);
@@ -182,6 +183,7 @@ table.grid{border-collapse:separate;border-spacing:3px;width:100%;min-width:680p
 .rec p{font-size:14px;color:var(--ink-2);margin:6px 0 10px}
 .rec .chips{margin-bottom:8px}
 .rec-me{font-size:13.5px;color:var(--ink-2)}
+.rec p,.rec-me,.why,.answer,.pp-r div{max-width:68ch}
 
 /* ---- trend ---- */
 svg{display:block;width:100%;height:auto;overflow:visible}
