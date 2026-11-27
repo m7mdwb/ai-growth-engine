@@ -57,6 +57,7 @@ def test_source_kinds():
     assert analyze.classify_domain("apps.apple.com", CFG) == "review_platform"
     assert analyze.classify_domain("ynab.com", CFG) == "competitor_owned"
     assert analyze.classify_domain("someblog.net", CFG) == "editorial"
+    assert analyze.classify_domain("quicken.com", CFG) == "vendor"
 
 
 def test_seo_overlap_uses_ai_overviews_citations_only():
@@ -73,3 +74,12 @@ def test_evidence_check_flags_domains_not_in_the_run():
     assert chk["domains_checked"] == 1 and chk["unsupported"] == []
     out["recommendations"][0]["evidence"].append("fake-review-site.com has 3")
     assert [u["domain"] for u in recommend.check_evidence(out, CFG, [{"domain": "nerdwallet.com"}])["unsupported"]] == ["fake-review-site.com"]
+
+
+def test_collect_refuses_a_run_with_no_keys(monkeypatch):
+    import pytest
+    from aeo import run
+    for k in ("ANTHROPIC_API_KEY", "APIFY_TOKEN"):
+        monkeypatch.delenv(k, raising=False)
+    with pytest.raises(RuntimeError):
+        run.collect(CFG)

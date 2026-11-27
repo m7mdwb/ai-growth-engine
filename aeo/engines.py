@@ -174,6 +174,8 @@ ENGINES = {
                                       "Same return shape as the live engines."),
 }
 
+ENGINE_KEYS = {"claude": "ANTHROPIC_API_KEY", "ai_overviews": "APIFY_TOKEN"}
+
 ENGINE_LABELS = {
     "claude": "Claude",
     "ai_overviews": "Google AI Overviews",

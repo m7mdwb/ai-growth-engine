@@ -179,10 +179,11 @@ def benchmark(observations: list[dict], cfg: Config) -> dict:
 SOURCE_KINDS = {
     "owned": "Our own domains",
     "review_platform": "App stores, review and comparison sites",
-    "competitor_owned": "A competitor's own site",
+    "competitor_owned": "A tracked competitor's own site",
+    "vendor": "Other apps', banks' and vendors' own sites",
     "major_publisher": "Major press and finance media",
     "community": "Community and social",
-    "editorial": "Independent blogs, listicles and roundups",
+    "editorial": "Blogs, roundups and other unclassified sites",
 }
 
 

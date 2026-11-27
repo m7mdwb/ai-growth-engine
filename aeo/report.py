@@ -46,7 +46,7 @@ def build_report(conn, cfg: config.Config, run_id: int | None = None) -> dict:
         "summary": summary, "benchmark": bench,
         "score": analyze.score(bench, summary, obs, cfg),
         "source_gap": analyze.source_gap(obs, cits, cfg),
-        "seo": analyze.seo_overlap(obs, cits),
+        "seo": analyze.seo_overlap(b_obs, b_cits),
         "cost": db.run_cost(conn, rid),
         "recommendations": db.recommendations(conn, rid),
         "grid": [{"query_id": q, "engine": e, **c, "stable": len(set(c["statuses"])) == 1}

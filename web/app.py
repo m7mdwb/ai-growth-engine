@@ -106,13 +106,20 @@ def api_adhoc(payload: dict) -> JSONResponse:
 
 @app.post("/api/run")
 def api_run() -> JSONResponse:
+    from aeo.engines import ENGINE_KEYS
     from aeo.run import collect
+    if not any(os.getenv(k) for k in ENGINE_KEYS.values()):
+        return JSONResponse({"started": False, "reason": "No engine has an API key, so a run "
+                             "would measure nothing. Add ANTHROPIC_API_KEY or APIFY_TOKEN to .env."})
     return _start(lambda progress: collect(on_progress=progress))
 
 
 @app.post("/api/leads/run")
 def api_leads_run() -> JSONResponse:
     from aeo import leads
+    if not os.getenv("ANTHROPIC_API_KEY"):
+        return JSONResponse({"started": False, "reason": "No ANTHROPIC_API_KEY, so the batch would "
+                             "replace the drafted sample run with undrafted rows."})
     return _start(lambda progress: leads.collect(on_progress=progress))
 
 

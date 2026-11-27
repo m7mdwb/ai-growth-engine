@@ -11,7 +11,7 @@ import sys
 from typing import Callable
 
 from . import analyze, config, db, pricing
-from .engines import ENGINES
+from .engines import ENGINE_KEYS, ENGINES
 
 Progress = Callable[[dict], None]
 
@@ -24,6 +24,9 @@ def collect(cfg: config.Config | None = None, *, label: str = "manual",
     cfg = cfg or config.load()
     engine_names = [n for n in ENGINES if cfg.engine_enabled(n)
                     and (only_engine is None or n == only_engine)]
+    if not any(config.env(ENGINE_KEYS.get(n, "")) for n in engine_names):
+        # A run of nothing but seams would become the latest run and hide the last real one.
+        raise RuntimeError("no enabled engine has its API key, so nothing would be measured")
     units = [(q, cfg.repeats_for(q)) for q in cfg.queries[:limit or None]]
     total_steps = sum(r for _, r in units) * len(engine_names)
     max_usd = float(cfg.run.get("max_usd") or 0) or None

@@ -31,16 +31,34 @@ domains:
   owned:
     - bilanceapp.com
     - bilance.app
-  # Lookup table for the source gap. Unlisted domains count as editorial.
+  # Lookup table for the source gap, extended by hand after the first run. A domain
+  # listed nowhere is reported as unclassified. Not part of the hash.
   source_kinds:
+    competitor_owned: [ynab.com, emma-app.com, snoop.app, monarch.com, monarchmoney.com,
+                       revolut.com, monzo.com, budgetbakers.com, spendee.com, copilot.money,
+                       rocketmoney.com, pocketguard.com, goodbudget.com, lunchmoney.app,
+                       finanzguru.de, moneyhub.com, toshl.com, withplum.com, n26.com,
+                       fintonic.com, bankin.com]
+    vendor: [quicken.com, ramseysolutions.com, joingerald.com, pocketsmith.com, tiller.com,
+             monavio.app, balancepro.app, timelybills.app, moneypeas.app, getfinny.app,
+             goodshare.app, monflow.app, get-monai.app, sevenfinancial.app, voicesheet.app,
+             auritrack.com, finsense-app.com, expense-budget-tracker.com, duetmoney.com,
+             trackmysubs.com, calendarbudget.com, previobudget.ca, koody.com, spendsum.com,
+             mymoneytracking.com, getcapkin.com, useorigin.com, emohpay.com, budgetsimpler.com,
+             zpent.io, impause.com, buxfer.com, kvar.app, freenance.io, experian.com, sofi.com,
+             chase.com, capitalone.com, pnc.com, td.com, becu.org, gounion.bank, mechanics.bank,
+             nordpass.com, openai.com, chatgpt.com]
     review_platform: [apps.apple.com, play.google.com, trustpilot.com, g2.com, capterra.com,
-                      getapp.com, producthunt.com, appadvice.com, justuseapp.com]
+                      getapp.com, producthunt.com, appadvice.com, justuseapp.com, alternativeto.net,
+                      saasworthy.com, spotsaas.com, wallethub.com]
     community: [reddit.com, quora.com, x.com, twitter.com, facebook.com, linkedin.com,
-                youtube.com, tiktok.com, medium.com, news.ycombinator.com]
+                youtube.com, tiktok.com, medium.com, news.ycombinator.com, open.spotify.com]
     major_publisher: [nerdwallet.com, moneysavingexpert.com, which.co.uk, forbes.com,
                       investopedia.com, theguardian.com, ft.com, bbc.co.uk, cnbc.com,
                       businessinsider.com, techcrunch.com, theverge.com, wired.com,
-                      independent.co.uk, telegraph.co.uk, nytimes.com, sifted.eu, finextra.com]
+                      independent.co.uk, telegraph.co.uk, nytimes.com, sifted.eu, finextra.com,
+                      tomsguide.com, usnews.com, finance.yahoo.com, thepennyhoarder.com,
+                      boringmoney.co.uk]
 
 # Named apps. Each alias is matched case-insensitively on word boundaries, so a
 # generic word ("wallet", "buddy") is never used alone as an alias.

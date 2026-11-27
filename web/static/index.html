@@ -621,7 +621,7 @@ function flowC(d) {
                ["Absent", st.absent, "asked, not there"], ["Not measured", st.unmeasured - seamObs >= 0 ? st.unmeasured - seamObs : 0, "asked, but an error or an empty answer came back"]])}
       ${stage("rules", "Count the benchmark", "A question is won if any engine named or linked the brand on any repeat. Controls are excluded.",
         `${b.appear_in} of ${b.out_of}`, (b.unmeasured || []).length ? `${b.unmeasured.length} questions had no live reading and are left out of the count.` : "")}
-      ${stage("rules", "Sort what won instead", "For each lost question, every cited domain is classed as review site, competitor site, press, community or editorial.",
+      ${stage("rules", "Sort what won instead", "For each lost question, every cited domain is classed by a lookup table: competitor site, other vendor, review site, press, community, or unclassified.",
         g.lost_queries || 0, "From a lookup table in the config, so the classes do not drift between runs.")}
       ${stage("model", "Write recommendations", "A model reads the tables above and proposes 3 to 5 moves. A lookup then checks every domain it quotes.", null)}
     </div>
