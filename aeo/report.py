@@ -94,22 +94,40 @@ def _scrub(text: str, tokens: list[str]) -> str:
     return text
 
 
+# Fields of a lead row that may appear in a redacted export. Anything not listed is dropped,
+# so a column added later stays out until someone decides it may be shown.
+_SHOW = ("source", "company", "domain", "enriched", "industry", "headcount", "title", "seniority",
+         "job_function", "score", "breakdown", "route", "sla_minutes", "headcount_growth",
+         "unknowns", "gaps", "intent", "cost_usd")
+_REVIEW_ROUTES = ("needs_review", "capped")
+
+
 def _redact(row: dict) -> dict:
     email = row.get("email") or ""
     local, _, domain = email.partition("@")
     # The mailbox is often the name in another shape (maya.lindqvist@).
     tokens = [t for t in re.split(r"[\s._-]+", f"{row.get('name') or ''} {local}") if len(t) >= 3]
+    recon = row.get("reconciliation") or {}
+    # A mismatch names the stranger whose profile was found, in `detail` and in text built from it.
+    # Review rows can also carry scraper or budget error text, so they get a fixed line.
+    kept_why = row.get("route") not in _REVIEW_ROUTES or (
+        recon.get("verdict") == "mismatch" and "Probably a different person" in (row.get("route_why") or ""))
+    out = {k: row.get(k) for k in _SHOW if k in row}
     return {
-        **row, "name": "[redacted]", "email": f"***@{domain}" if domain else "[redacted]",
+        **out, "name": "[redacted]", "email": f"***@{domain}" if domain else "[redacted]",
         "linkedin_url": None, "trace": [],
         "pain_points": [{**p, "pain": _scrub(p.get("pain", ""), tokens),
                          "evidence": _scrub(p.get("evidence", ""), tokens)}
                         for p in row.get("pain_points") or []],
         "evidence": [_scrub(e, tokens) for e in row.get("evidence") or []],
-        "route_why": _scrub(row.get("route_why") or "", tokens),
+        "route_why": _scrub(row.get("route_why") or "", tokens) if kept_why
+                     else "Sent to a person for review. The lookup detail is not shown in this export.",
         "disqualified": _scrub(row.get("disqualified") or "", tokens) or None,
-        "reconciliation": {**(row.get("reconciliation") or {}),
-                           "detail": _scrub((row.get("reconciliation") or {}).get("detail", ""), tokens)},
+        "reconciliation": {"verdict": recon.get("verdict"), "on": _scrub(recon.get("on", ""), tokens),
+                           "detail": "" if recon.get("verdict") == "mismatch"
+                           else _scrub(recon.get("detail", ""), tokens)},
+        "error": "An error was recorded for this lead. Its text is not shown in this export."
+                 if row.get("error") else None,
         "message": (f"Draft redacted in this export. It cited {len(row.get('evidence') or [])} "
                     "facts from the record." if row.get("message") else None),
     }

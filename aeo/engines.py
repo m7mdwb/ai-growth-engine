@@ -70,20 +70,25 @@ def claude(query: str, cfg: Config) -> EngineResult:
 
     msgs = [{"role": "user", "content": query}]
     usage: dict = {}
+    blocks: list = []   # every turn's blocks: the first turn holds the searches the resume builds on
     try:
         resp = ask(msgs)
+        blocks += list(resp.content)
         if resp.stop_reason == "pause_turn":   # a long server-tool turn; resume it once
             usage = pricing.usage_of(resp)
             resp = ask(msgs + [{"role": "assistant", "content": resp.content}])
+            blocks += list(resp.content)
     except Exception as exc:  # noqa: BLE001 - a failed call is a recorded miss, not a crash
         return EngineResult("claude", True, error=f"{type(exc).__name__}: {exc}", usage=usage)
 
     usage = _add_usage(usage, pricing.usage_of(resp))
     if resp.stop_reason == "refusal":
         return EngineResult("claude", True, error="refused by safety classifier", usage=usage)
+    if resp.stop_reason == "pause_turn":   # still paused after the one resume: the answer is incomplete
+        return EngineResult("claude", True, error="still paused after one resume", usage=usage)
 
     text, cites, retrieved = [], {}, {}
-    for block in resp.content:
+    for block in blocks:
         if block.type == "text":
             text.append(block.text)
             for c in getattr(block, "citations", None) or []:
@@ -134,8 +139,19 @@ def ai_overviews(query: str, cfg: Config) -> EngineResult:
 
     if not items:
         return EngineResult("ai_overviews", True, error="actor returned no items", cost_usd=cost)
-    page = items[0]
+    try:
+        return _read_overview(items[0], cost)
+    except Exception as exc:  # noqa: BLE001 - the scraper's shape drifts; a bad payload is a recorded miss
+        return EngineResult("ai_overviews", True, error=f"unreadable payload: {type(exc).__name__}: {exc}",
+                            cost_usd=cost)
+
+
+def _read_overview(page: dict, cost) -> EngineResult:
     aio = next((page[k] for k in _AIO_KEYS if page.get(k)), None)
+    if isinstance(aio, list):   # some scraper versions return a list of overviews
+        aio = next((x for x in aio if isinstance(x, dict)), None)
+    elif isinstance(aio, str):
+        aio = {"text": aio}
     if not aio:
         # Google served no overview, or the scraper does not expose it. Either way nothing was read.
         return EngineResult("ai_overviews", False, cost_usd=cost,

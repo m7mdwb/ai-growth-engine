@@ -62,10 +62,10 @@ def classify(result: EngineResult, cfg: Config) -> dict:
     citations = [{**c, "is_owned": int(_is_owned(c.get("domain", ""), owned))}
                  for c in result.citations]
 
-    brand_at = _first_index(text, cfg.brand_aliases)
-    if brand_at is None:
-        hits = [h for r in cfg.ambiguous if (h := _ambiguous_hit(text, r)) is not None]
-        brand_at = min(hits) if hits else None
+    # The earliest mention counts, whichever kind it is: an ambiguous term with context can come first.
+    hits = [h for h in [_first_index(text, cfg.brand_aliases),
+                        *(_ambiguous_hit(text, r) for r in cfg.ambiguous)] if h is not None]
+    brand_at = min(hits) if hits else None
 
     if any(c["is_owned"] for c in citations):
         status = CITED

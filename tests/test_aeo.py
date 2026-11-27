@@ -83,3 +83,75 @@ def test_collect_refuses_a_run_with_no_keys(monkeypatch):
         monkeypatch.delenv(k, raising=False)
     with pytest.raises(RuntimeError):
         run.collect(CFG)
+
+
+def test_earlier_ambiguous_mention_sets_the_brand_rank():
+    # "Bilance" next to "budget" comes before YNAB; the alias "Bilance app" only comes after it.
+    obs = analyze.classify(_ans("Bilance is a fine budget tool. YNAB is bigger. See the Bilance app."), CFG)
+    assert obs["brand_rank"] == 1
+
+
+def _fake_anthropic(monkeypatch, responses):
+    from types import SimpleNamespace as NS
+    import anthropic
+    queue = [NS(content=b, stop_reason=s, model="claude-sonnet-5",
+                usage=NS(input_tokens=1, output_tokens=1, server_tool_use=None)) for b, s in responses]
+    client = NS(messages=NS(create=lambda **k: queue.pop(0)))
+    monkeypatch.setattr(anthropic, "Anthropic", lambda **k: client)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
+
+
+def _search():
+    from types import SimpleNamespace as NS
+    return NS(type="web_search_tool_result", content=[NS(url="https://a.example/x", title="A")])
+
+
+def _text(t):
+    from types import SimpleNamespace as NS
+    return NS(type="text", text=t, citations=[NS(url="https://b.example/y", title="B")])
+
+
+def test_pause_turn_keeps_both_turns(monkeypatch):
+    from aeo import engines
+    _fake_anthropic(monkeypatch, [([_search(), _text("Part one.")], "pause_turn"), ([_text("Part two.")], "end_turn")])
+    r = engines.claude("q", CFG)
+    assert "Part one." in r.answer and "Part two." in r.answer
+    assert {c["url"] for c in r.retrieved} == {"https://a.example/x"}
+    assert {c["url"] for c in r.citations} == {"https://b.example/y"}
+
+
+def test_second_pause_turn_is_unmeasured(monkeypatch):
+    from aeo import engines
+    _fake_anthropic(monkeypatch, [([_text("a")], "pause_turn"), ([_text("b")], "pause_turn")])
+    r = engines.claude("q", CFG)
+    assert r.error and analyze.classify(r, CFG)["status"] == "unmeasured"
+
+
+def test_ai_overviews_payload_shapes(monkeypatch):
+    from aeo import engines
+    monkeypatch.setenv("APIFY_TOKEN", "x")
+    good = [{"aiOverviews": [{"text": "Use Bilance app.", "sources": [{"url": "https://a.example"}]}]}]
+    monkeypatch.setattr("aeo.cost.apify_call", lambda *a, **k: good)
+    assert engines.ai_overviews("q", CFG).answer == "Use Bilance app."
+    for bad in ([{"aiOverviews": ["not a dict"]}], ["not a dict"]):
+        monkeypatch.setattr("aeo.cost.apify_call", lambda *a, bad=bad, **k: bad)
+        r = engines.ai_overviews("q", CFG)   # must not raise
+        assert not r.answer
+
+
+def test_redacted_export_drops_the_scraped_strangers_name_and_error_text():
+    import json
+    from aeo import report
+    row = {"id": 5, "email": "maya.lindqvist@northwind.example", "name": "Maya Lindqvist", "company": "Northwind",
+           "domain": "northwind.example", "route": "needs_review",
+           "linkedin_url": "https://linkedin.com/in/omar-haddad-1",
+           "route_why": "Declared seam: person scraper refused: Omar Haddad linkedin.com/in/omar-haddad-1",
+           "error": "BudgetExhausted: profile: Omar Haddad", "future_column": "Omar Haddad", "trace": ["Omar Haddad"],
+           "reconciliation": {"verdict": "mismatch",
+                              "on": "the company matches, but the profile is not this mailbox's owner",
+                              "detail": "scraped 'Omar Haddad' at northwind.example"}}
+    out = json.dumps(report._redact(row))
+    assert "Omar" not in out and "Haddad" not in out and "future_column" not in out and "Maya" not in out
+    mm = {**row, "route_why": "The profile found does not reconcile with the email: the company matches, "
+          "but the profile is not this mailbox's owner. Probably a different person, so it goes to a human."}
+    assert "Probably a different person" in report._redact(mm)["route_why"]
