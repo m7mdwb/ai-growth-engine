@@ -770,7 +770,7 @@ function setupBanner() {
   const missing = (KEYS || []).filter(k => !k.present);
   if (!missing.length) return "";
   return `<div class="callout top"><b>Showing the shipped demo data.</b> Missing ${missing.map(k => `<code>${esc(k.name)}</code>`).join(" ")},
-    so collecting new data returns a declared seam instead of a result. Add keys to <code>.env</code> and restart to go live.</div>`;
+    so the run buttons will not start and live lookups return a declared seam. Add keys to <code>.env</code> and restart to go live.</div>`;
 }
 
 async function runPicker() {
