@@ -46,7 +46,7 @@ On the seven lost questions, the answers cited 150 sources:
 | Major press and finance media | 7 | forbes.com, cnbc.com, which.co.uk |
 | App stores and review sites | 2 | play.google.com, apps.apple.com |
 
-So most of the gap sits on third-party roundups. On the Google side, 54 of the 87 domains the AI Overviews cited (62%) also ranked organically for the same question, so classic SEO work on those roundups carries over. The recommendations on the page follow from these tables, and all 49 domains they quote as evidence were checked against the run's citations.
+So most of the gap sits on third-party roundups. On the Google side, 54 of the 87 domains the AI Overviews cited (62%) also ranked organically for the same question, so classic SEO work on those roundups carries over. The recommendations on the page follow from these tables, and all 33 domains they quote as evidence were checked against the run's citations.
 
 Read it with its limits: one day, two engines, ten questions. In this run, 5 of the 20 Claude answers came back with search results but no citation objects, because the model routed its searches through code execution. Those readings could be mentioned but never linked. A later commit restricts the search tool to direct calls, which fixed it on a retest, but this run predates the fix. The run cost $3.38 in API usage, $3.29 of it Claude and $0.09 Apify.
 
