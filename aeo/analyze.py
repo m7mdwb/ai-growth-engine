@@ -176,6 +176,7 @@ def benchmark(observations: list[dict], cfg: Config) -> dict:
     }
 
 
+# Default labels, written for the example brand; `domains.source_kind_labels` overrides them.
 SOURCE_KINDS = {
     "owned": "Our own domains",
     "review_platform": "App stores, review and comparison sites",
@@ -219,9 +220,10 @@ def source_gap(observations: list[dict], citations: list[dict], cfg: Config) -> 
             kind_domains[kind][c["domain"]] += 1
             per_query[c["query_id"]][c["domain"]] += 1
 
+    labels = {**SOURCE_KINDS, **(cfg.raw.get("domains", {}).get("source_kind_labels") or {})}
     return {
         "lost_queries": len(lost_ids),
-        "kinds": [{"kind": k, "label": SOURCE_KINDS.get(k, k), "citations": n,
+        "kinds": [{"kind": k, "label": labels.get(k, k), "citations": n,
                    "we_appear": k == "owned",
                    "top_domains": [{"domain": d, "n": c} for d, c in kind_domains[k].most_common(6)]}
                   for k, n in kinds.most_common()],

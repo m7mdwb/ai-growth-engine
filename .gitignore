@@ -12,3 +12,5 @@ data/*.db
 *.db-journal
 *.db-wal
 *.db-shm
+# A second brand's contract stays local; only the example ships.
+config/queries.*.yaml

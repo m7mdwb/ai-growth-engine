@@ -16,8 +16,9 @@ import yaml
 from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parent.parent
-CONFIG_PATH = ROOT / "config" / "queries.yaml"
 load_dotenv(ROOT / ".env")
+# AEO_CONFIG and AEO_DB let a second brand's contract and its results stay apart from the shipped ones.
+CONFIG_PATH = Path(os.getenv("AEO_CONFIG") or ROOT / "config" / "queries.yaml")
 # AEO_DB lets a throwaway database (tests, a local regression run) stay apart from the working one.
 DB_PATH = Path(os.getenv("AEO_DB") or ROOT / "data" / "aeo.db")
 
