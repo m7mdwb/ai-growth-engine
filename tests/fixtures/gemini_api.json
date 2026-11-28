@@ -1,0 +1,28 @@
+{
+ "_note": "Hand-built from the documented generateContent response shape; no live grounded answer could be recorded on a free key.",
+ "candidates": [
+  {
+   "content": {
+    "role": "model",
+    "parts": [
+     {"text": "For Europe, Wallet by BudgetBakers and YNAB are common picks. The Bilance app connects to more than 2,300 European banks."}
+    ]
+   },
+   "finishReason": "STOP",
+   "groundingMetadata": {
+    "webSearchQueries": ["best budgeting app in Europe"],
+    "groundingChunks": [
+     {"web": {"uri": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEexample1", "title": "bilanceapp.com"}},
+     {"web": {"uri": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEexample2", "title": "www.ynab.com"}},
+     {"web": {"uri": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEexample3", "title": "Best budgeting apps"}}
+    ],
+    "groundingSupports": [
+     {"segment": {"startIndex": 70, "endIndex": 128, "text": "The Bilance app connects to more than 2,300 European banks."},
+      "groundingChunkIndices": [0]}
+    ]
+   }
+  }
+ ],
+ "usageMetadata": {"promptTokenCount": 8, "candidatesTokenCount": 30, "totalTokenCount": 38},
+ "modelVersion": "gemini-3.5-flash"
+}

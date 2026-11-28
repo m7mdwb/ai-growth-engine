@@ -7,6 +7,7 @@ hatched, because "we did not measure" and "we measured and found nothing" differ
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from decimal import Decimal
 from urllib.parse import urlparse
@@ -175,26 +176,151 @@ def _read_overview(page: dict, cost) -> EngineResult:
                                                 "overview, so it can be mentioned but not cited")
 
 
-def _seam(name: str, why: str):
-    def run(query: str, cfg: Config) -> EngineResult:  # noqa: ARG001
-        return EngineResult(name, False, note=why)
+_GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+
+
+def gemini(query: str, cfg: Config) -> EngineResult:
+    """The Gemini API with Google Search grounding, or with `via: apify` the consumer Gemini app."""
+    ecfg = cfg.engines.get("gemini", {})
+    if ecfg.get("via") == "apify":
+        return _app_answer("gemini", query, ecfg, "apify~gemini-search-scraper")
+    key = env("GEMINI_API_KEY")
+    if not key:
+        return EngineResult("gemini", False, note="no GEMINI_API_KEY set")
+
+    import time
+
+    import httpx
+
+    body = {"contents": [{"role": "user", "parts": [{"text": query}]}], "tools": [{"google_search": {}}]}
+    url = _GEMINI_URL.format(model=ecfg.get("model", "gemini-3.5-flash"))
+    for attempt in range(3):
+        try:
+            r = httpx.post(url, json=body, headers={"x-goog-api-key": key}, timeout=120)
+        except httpx.HTTPError as exc:
+            return EngineResult("gemini", True, error=f"{type(exc).__name__}: {exc}")
+        if r.status_code not in (429, 500, 503) or attempt == 2:
+            break
+        delay = _retry_delay(r)
+        if r.status_code == 429 and delay is None and attempt == 1:
+            break   # a 429 with no retry delay is a quota, not a rate: waiting longer will not help
+        time.sleep(min(delay or 5.0, 60.0))
+    if r.status_code != 200:
+        msg = (_json(r).get("error") or {}).get("message", "")[:160]
+        why = (" (no retry delay: the key has no Google Search grounding quota; the free tier "
+               "gives Gemini 3 models none)") if r.status_code == 429 and _retry_delay(r) is None else ""
+        return EngineResult("gemini", True, error=f"HTTP {r.status_code}: {msg}{why}")
+    try:
+        return _read_gemini(_json(r))
+    except Exception as exc:  # noqa: BLE001 - a bad payload is a recorded miss
+        return EngineResult("gemini", True, error=f"unreadable payload: {type(exc).__name__}: {exc}")
+
+
+def _json(r) -> dict:
+    try:
+        return r.json() or {}
+    except ValueError:
+        return {}
+
+
+def _retry_delay(r) -> float | None:
+    """Seconds from a google.rpc.RetryInfo detail ("17s"), or None when the 429 carries none."""
+    for d in (_json(r).get("error") or {}).get("details") or []:
+        if str(d.get("@type", "")).endswith("RetryInfo"):
+            try:
+                return float(str(d.get("retryDelay", "")).rstrip("s"))
+            except ValueError:
+                return None
+    return None
+
+
+def _read_gemini(data: dict) -> EngineResult:
+    cand = (data.get("candidates") or [{}])[0]
+    if cand.get("finishReason") not in (None, "STOP", "MAX_TOKENS"):
+        return EngineResult("gemini", True, error=f"finishReason {cand['finishReason']}", cost_usd=0.0)
+    text = "\n".join(p["text"] for p in (cand.get("content") or {}).get("parts") or []
+                     if p.get("text") and not p.get("thought"))
+    cites = {}
+    for ch in (cand.get("groundingMetadata") or {}).get("groundingChunks") or []:
+        web = ch.get("web") or {}
+        if web.get("uri"):
+            # The uri is a vertexaisearch redirect; Google puts the source's domain in the title.
+            title = (web.get("title") or "").strip().lower()
+            dom = title[4:] if title.startswith("www.") else title
+            cites.setdefault(web["uri"], {"url": web["uri"], "title": web.get("title") or "",
+                                          "domain": dom if "." in dom and " " not in dom else ""})
+    # shortcut: priced as the free tier; a billed key needs token and grounding prices in pricing.py.
+    return EngineResult("gemini", True, answer=text.strip(), citations=list(cites.values()), cost_usd=0.0,
+                        note="answer truncated at the token limit"
+                             if cand.get("finishReason") == "MAX_TOKENS" else None)
+
+
+# Consumer ChatGPT, Perplexity and Gemini apps, read through Apify actors. These scrape a
+# third party's UI: optional, they can break without notice, and the terms are a grey area.
+# The official OpenAI and Perplexity APIs are the documented alternative, not built here.
+_APP_ACTORS = {"chatgpt": "apify~chatgpt-search-scraper",
+               "perplexity": "apify~perplexity-search-scraper"}
+
+
+def _app_engine(name: str):
+    def run(query: str, cfg: Config) -> EngineResult:
+        return _app_answer(name, query, cfg.engines.get(name, {}), _APP_ACTORS[name])
     return run
+
+
+def _app_answer(name: str, query: str, ecfg: dict, default_actor: str) -> EngineResult:
+    if not env("APIFY_TOKEN"):
+        return EngineResult(name, False, note=f"no APIFY_TOKEN set, so the {name} app was not read")
+
+    from .cost import Budget, apify_call
+
+    budget = Budget(apify_calls=1)
+    try:
+        items = apify_call(
+            ecfg.get("actor") or default_actor,
+            {"queries": query, "countryCode": ecfg.get("country", "us")},
+            budget, what=f"{name}: {query[:40]}", timeout_s=300,
+            max_usd=Decimal("0.50"))   # a ceiling, not the price: gemini-search-scraper's minimum
+    except Exception as exc:  # noqa: BLE001
+        return EngineResult(name, True, error=f"{type(exc).__name__}: {exc}",
+                            cost_usd=budget.apify_usd or None)
+    cost = budget.apify_usd or None
+    if not items or not isinstance(items[0], dict):
+        # A query the app did not answer goes to the actor's separate errors dataset.
+        return EngineResult(name, True, error="actor returned no items", cost_usd=cost)
+    return _read_app(name, items[0], cost)
+
+
+def _read_app(name: str, item: dict, cost) -> EngineResult:
+    text = str(item.get("text") or "").strip()
+    sources = [s for s in item.get("sources") or [] if isinstance(s, dict) and s.get("url")]
+    if any("section" in s for s in sources):
+        # ChatGPT and Gemini: "citations" are in the answer; "attached" and "more" sit below it.
+        cited = [s for s in sources if s.get("section") == "citations"]
+    else:
+        # Perplexity lists every source it read; the answer cites a subset as [n].
+        marks = {int(n) for n in re.findall(r"\[(\d+)\]", text)}
+        cited = [s for i, s in enumerate(sources, 1) if i in marks] if marks else sources
+    return EngineResult(name, True, answer=text, cost_usd=cost,
+                        citations=list({s["url"]: _cite(s["url"], s.get("title")) for s in cited}.values()),
+                        retrieved=list({s["url"]: _cite(s["url"], s.get("title")) for s in sources}.values()))
 
 
 ENGINES = {
     "claude": claude,
     "ai_overviews": ai_overviews,
-    "chatgpt": _seam("chatgpt", "declared seam: no OpenAI adapter or key yet. "
-                                "Same return shape as the live engines."),
-    "perplexity": _seam("perplexity", "declared seam: no Perplexity adapter or key yet. "
-                                      "Same return shape as the live engines."),
+    "chatgpt": _app_engine("chatgpt"),
+    "perplexity": _app_engine("perplexity"),
+    "gemini": gemini,
 }
 
-ENGINE_KEYS = {"claude": "ANTHROPIC_API_KEY", "ai_overviews": "APIFY_TOKEN"}
+ENGINE_KEYS = {"claude": "ANTHROPIC_API_KEY", "ai_overviews": "APIFY_TOKEN", "chatgpt": "APIFY_TOKEN",
+               "perplexity": "APIFY_TOKEN", "gemini": "GEMINI_API_KEY"}
 
 ENGINE_LABELS = {
     "claude": "Claude",
     "ai_overviews": "Google AI Overviews",
     "chatgpt": "ChatGPT",
     "perplexity": "Perplexity",
+    "gemini": "Gemini",
 }

@@ -46,7 +46,8 @@ _state: dict = {"running": False, "log": [], "step": 0, "steps": 0, "stages": []
 _lock = threading.Lock()
 
 KEYS = [("ANTHROPIC_API_KEY", "Claude engine, lead drafts, recommendations"),
-        ("APIFY_TOKEN", "Google AI Overviews, LinkedIn person and company lookups"),
+        ("APIFY_TOKEN", "Google AI Overviews, ChatGPT and Perplexity apps, LinkedIn lookups"),
+        ("GEMINI_API_KEY", "Gemini engine with Google Search grounding"),
         ("SERPER_API_KEY", "Finds the LinkedIn profile behind a name and email")]
 
 
@@ -128,7 +129,8 @@ def api_run() -> JSONResponse:
     from aeo.run import collect
     if not any(os.getenv(k) for k in ENGINE_KEYS.values()):
         return JSONResponse({"started": False, "reason": "No engine has an API key, so a run "
-                             "would measure nothing. Add ANTHROPIC_API_KEY or APIFY_TOKEN to .env."})
+                             "would measure nothing. Add ANTHROPIC_API_KEY, APIFY_TOKEN or "
+                             "GEMINI_API_KEY to .env."})
     return _start(lambda progress: collect(on_progress=progress))
 
 

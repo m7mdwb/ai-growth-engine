@@ -102,12 +102,25 @@ engines:
     enabled: true
     live: true            # via Apify; a declared seam without APIFY_TOKEN
     country: nl
+  # The next three read the consumer apps through Apify actors: optional, third-party, and
+  # they break when the app changes. A declared seam without APIFY_TOKEN.
   chatgpt:
     enabled: true
-    live: false           # declared seam
+    live: true
+    actor: apify~chatgpt-search-scraper
+    country: nl
   perplexity:
     enabled: true
-    live: false           # declared seam
+    live: true
+    actor: apify~perplexity-search-scraper
+    country: nl
+  gemini:
+    enabled: true
+    live: true            # a declared seam without GEMINI_API_KEY
+    model: gemini-3.5-flash
+    via: api              # api = Gemini API with Google Search grounding; apify = the consumer app
+    actor: apify~gemini-search-scraper   # used only with via: apify
+    country: nl                          # used only with via: apify
 
 recommendations:
   model: claude-opus-5

@@ -43,6 +43,17 @@ def p_aio(a):
         {"sources": len(r.citations), "serp": len(r.serp), "cost_usd": r.cost_usd}
 
 
+def p_app(engine):
+    """Does the engine return an answer with sources, and what does one answer cost?"""
+    def probe(a):
+        cfg = config.load()
+        r = engines.ENGINES[engine](cfg.queries[0].text, cfg)
+        if not r.is_live:
+            return None, r.note, {}
+        return bool(r.answer) and not r.error, r.error or f"{len(r.answer)} chars, {len(r.citations)} citations",             {"domains": sorted({c["domain"] for c in r.citations})[:10], "cost_usd": r.cost_usd}
+    return probe
+
+
 def p_serper(a):
     if not os.getenv("SERPER_API_KEY"):
         return None, "no SERPER_API_KEY", {}
@@ -92,6 +103,9 @@ def p_draft(a):
 
 PROBES = [("Claude web search, parseable citations", p_claude),
           ("Google AI Overviews via Apify", p_aio),
+          ("ChatGPT app via Apify", p_app("chatgpt")),
+          ("Perplexity app via Apify", p_app("perplexity")),
+          ("Gemini with Google Search grounding", p_app("gemini")),
           ("Serper, LinkedIn profile search", p_serper),
           ("Apify, LinkedIn person", p_person),
           ("Apify, LinkedIn company", p_company),

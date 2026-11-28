@@ -79,7 +79,8 @@ def test_evidence_check_flags_domains_not_in_the_run():
 def test_collect_refuses_a_run_with_no_keys(monkeypatch):
     import pytest
     from aeo import run
-    for k in ("ANTHROPIC_API_KEY", "APIFY_TOKEN"):
+    from aeo.engines import ENGINE_KEYS
+    for k in set(ENGINE_KEYS.values()):
         monkeypatch.delenv(k, raising=False)
     with pytest.raises(RuntimeError):
         run.collect(CFG)
@@ -155,3 +156,92 @@ def test_redacted_export_drops_the_scraped_strangers_name_and_error_text():
     mm = {**row, "route_why": "The profile found does not reconcile with the email: the company matches, "
           "but the profile is not this mailbox's owner. Probably a different person, so it goes to a human."}
     assert "Probably a different person" in report._redact(mm)["route_why"]
+
+
+def _fixture(name):
+    import json
+    from pathlib import Path
+    return json.loads((Path(__file__).parent / "fixtures" / name).read_text(encoding="utf-8"))
+
+
+def _apify_returns(monkeypatch, items):
+    monkeypatch.setenv("APIFY_TOKEN", "x")
+    monkeypatch.setattr("aeo.cost.apify_call", lambda *a, **k: items)
+
+
+def test_chatgpt_app_counts_only_the_citations_section(monkeypatch):
+    from aeo import engines
+    items = _fixture("chatgpt_app.json")
+    items[0]["sources"].append({"id": "9", "title": "More", "url": "https://more.example/x", "section": "more"})
+    _apify_returns(monkeypatch, items)
+    r = engines.ENGINES["chatgpt"]("q", CFG)
+    assert [c["domain"] for c in r.citations] == ["budgetbakers.com", "ynab.com", "spendee.com", "toshl.com"]
+    assert "more.example" in {c["domain"] for c in r.retrieved}
+    obs = analyze.classify(r, CFG)
+    assert obs["status"] == "absent" and {"YNAB", "Wallet by BudgetBakers"} <= {c["name"] for c in obs["competitors"]}
+
+
+def test_perplexity_app_cites_only_the_numbered_sources(monkeypatch):
+    from aeo import engines
+    _apify_returns(monkeypatch, _fixture("perplexity_app.json"))
+    r = engines.ENGINES["perplexity"]("q", CFG)
+    assert [c["domain"] for c in r.citations] == ["bilanceapp.com", "getfinny.app", "monavio.app"]
+    assert len(r.retrieved) == 5
+    assert analyze.classify(r, CFG)["status"] == "cited"
+
+
+def test_gemini_app_via_apify_and_empty_dataset(monkeypatch):
+    from aeo import engines
+    _apify_returns(monkeypatch, _fixture("gemini_app.json"))
+    cfg = config.Config(raw={**CFG.raw, "engines": {"gemini": {"via": "apify"}}}, queries=CFG.queries)
+    r = engines.gemini("q", cfg)
+    assert r.engine == "gemini" and len(r.citations) == 3 and "Spendee" in r.answer
+    _apify_returns(monkeypatch, [])
+    assert analyze.classify(engines.gemini("q", cfg), CFG)["status"] == "unmeasured"
+
+
+class _Resp:
+    def __init__(self, status, body):
+        self.status_code, self._body = status, body
+
+    def json(self):
+        return self._body
+
+
+def _gemini_http(monkeypatch, responses):
+    import time
+    import httpx
+    calls, slept = [], []
+    monkeypatch.setenv("GEMINI_API_KEY", "x")
+    monkeypatch.setattr(httpx, "post", lambda url, **k: calls.append(k["headers"]) or responses.pop(0))
+    monkeypatch.setattr(time, "sleep", slept.append)
+    return calls, slept
+
+
+def test_gemini_api_grounding_payload(monkeypatch):
+    from aeo import engines
+    calls, _ = _gemini_http(monkeypatch, [_Resp(200, _fixture("gemini_api.json"))])
+    r = engines.gemini("q", CFG)
+    assert "x-goog-api-key" in calls[0] and r.cost_usd == 0.0 and not r.usage
+    assert [c["domain"] for c in r.citations] == ["bilanceapp.com", "ynab.com", ""]
+    assert analyze.classify(r, CFG)["status"] == "cited"
+
+
+def test_gemini_429_waits_only_when_told_how_long(monkeypatch):
+    from aeo import engines
+    quota = {"error": {"code": 429, "message": "quota", "details": [{"@type": "type.googleapis.com/google.rpc.Help"}]}}
+    calls, slept = _gemini_http(monkeypatch, [_Resp(429, quota), _Resp(429, quota)])
+    r = engines.gemini("q", CFG)
+    assert len(calls) == 2 and slept == [5.0] and "no Google Search grounding quota" in r.error
+    rate = {"error": {"code": 429, "details": [{"@type": "type.googleapis.com/google.rpc.RetryInfo", "retryDelay": "7s"}]}}
+    calls, slept = _gemini_http(monkeypatch, [_Resp(429, rate), _Resp(200, _fixture("gemini_api.json"))])
+    assert engines.gemini("q", CFG).answer and slept == [7.0]
+
+
+def test_new_engines_are_seams_without_keys(monkeypatch):
+    from aeo import engines
+    for k in ("APIFY_TOKEN", "GEMINI_API_KEY"):
+        monkeypatch.delenv(k, raising=False)
+    for name in ("chatgpt", "perplexity", "gemini"):
+        r = engines.ENGINES[name]("q", CFG)
+        assert not r.is_live and r.note
