@@ -1,6 +1,6 @@
 name: AI visibility run
 
-# On demand only. A full collection costs about $3 in API usage.
+# On demand only. A full collection costs about $3.70 in API usage.
 on:
   workflow_dispatch:
 

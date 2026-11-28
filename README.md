@@ -22,7 +22,7 @@ No keys and no setup. On first start the app copies `data/demo.db` to a working 
 ```bash
 python scripts/probe.py               # one real call per integration, PASS or FAIL
 python -m aeo.run --limit 2 --engine claude   # a cheap rehearsal
-python -m aeo.run                     # a full collection, about $3
+python -m aeo.run                     # a full collection, about $3.70
 python -m aeo.leads                   # the five fictional sample leads, about $0.10
 python -m aeo.report                  # standalone HTML to out/report.html
 pip install pytest && python -m pytest -q   # offline tests, no keys
@@ -56,7 +56,7 @@ Read it with its limits: one day, two engines, ten questions. In this run, 5 of 
 ```
 config/queries.yaml   10 buyer questions, 2 branded controls, brand rules, competitor seeds
       |
-aeo/engines.py        Claude with web search, Google AI Overviews (via Apify), 2 declared seams
+aeo/engines.py        Claude, Gemini, Google AI Overviews, and the ChatGPT and Perplexity apps
       |
 aeo/analyze.py        classify each answer, count the benchmark, sort cited sources, score
       |
@@ -73,6 +73,23 @@ aeo/recommend.py      a model writes 3 to 5 moves from the tables; a lookup chec
 - **The cited domains are the output.** For every lost question, each cited domain is sorted into review site, competitor site, press, community or editorial by a lookup table in the config.
 - **The score.** Presence 40, citation quality 30, citation share 20, answer rank 10, with weights in the config. A component that cannot be measured is held out of the denominator instead of scored as zero.
 - **Cost comes from each response.** Each observation stores its token usage and cost, and Apify's billed cost per run. `run.max_usd` stops a collection before it spends past the cap.
+- **A second brand stays private.** `AEO_CONFIG` points the collector and the report at another contract and `AEO_DB` at another database, for example `AEO_CONFIG=config/queries.acme.yaml AEO_DB=../acme.db python -m aeo.run`. `config/queries.*.yaml` is gitignored. A new database under `data/` starts as a copy of the demo, so keep a private one elsewhere.
+
+### Engines
+
+| Engine | How it is read | Cost per answer | Key |
+|---|---|---|---|
+| Claude | Messages API with the web search tool, Sonnet 5 | about $0.17, from the response's usage | `ANTHROPIC_API_KEY` |
+| Gemini | Gemini API with Google Search grounding, `gemini-3.5-flash` | $0 on the free tier, when it has grounding quota | `GEMINI_API_KEY` |
+| Google AI Overviews | Apify `apify~google-search-scraper` | about $0.005 | `APIFY_TOKEN` |
+| ChatGPT | Apify `apify~chatgpt-search-scraper`, the consumer app | $0.005 | `APIFY_TOKEN` |
+| Perplexity | Apify `apify~perplexity-search-scraper`, the consumer app | $0.013 | `APIFY_TOKEN` |
+
+Apify prices are per answer on the Starter plan, measured on 28 November 2026. On Apify's free plan the two app scrapers charge $0.20 per answer.
+
+The ChatGPT and Perplexity engines scrape the consumer apps through third-party actors. They are optional, they can break when the app changes, and scraping a product's UI sits in a grey area of its terms. The official OpenAI and Perplexity APIs are the documented alternative and are not built here; an API answer is also not what a user of the app sees. ChatGPT counts the sources it marks as citations. Perplexity lists every source it read and the answer cites some of them as `[n]`, so only the numbered ones count as cited and the rest are stored as retrieved.
+
+Gemini's grounding citations arrive as Google redirect URLs, so the domain is read from each citation's title, which Google sets to the source's domain. On 28 November 2026 a free-tier key answered every grounded request with a 429 and no retry delay: the free tier gives Gemini 3 models no Google Search grounding quota. The engine then stops after one short retry and stores the reading as not measured. `via: apify` in the config reads the consumer Gemini app through `apify~gemini-search-scraper` instead, at $0.005 per answer, which is a different surface from API grounding.
 
 ## Lead engine: how it works
 
@@ -102,7 +119,7 @@ A seam is a part that is designed but not connected. It is stored and drawn as "
 
 | Seam | State |
 |---|---|
-| ChatGPT and Perplexity engines | No adapter yet. Enabled in the config so the grid shows them as not measured. |
+| Gemini on a free key | The free tier has no grounding quota, so every reading comes back not measured until the key has one, or the config switches to `via: apify`. |
 | Any engine or lead step without its key | Returns a seam with the reason; the shipped data still renders. |
 | AI Overview sources | The scraper often returns the overview text without its source links. Those answers can be mentioned but not linked. |
 | EU contact data with consent status | Listed in the enrichment waterfall, not built. |
@@ -112,7 +129,7 @@ A seam is a part that is designed but not connected. It is stored and drawn as "
 - One collection is a snapshot. Assistant answers change from day to day, and ten questions on two engines is a small sample. Read the result as a baseline.
 - Competitors are counted only from the seed list. An app that is not seeded appears only as a cited domain.
 - Brand and competitor matching is word-based. It cannot tell praise from criticism.
-- Google AI Overviews come through a third-party scraper whose output shape changes.
+- Google AI Overviews, ChatGPT and Perplexity come through third-party scrapers whose output shape changes.
 - The lead engine depends on LinkedIn scrapers on Apify. Scraping personal data needs a lawful basis in the EU; this prototype has none beyond a demo, so its working database is gitignored and the shipped data is fictional.
 - The local API has no authentication. Run it on your own machine only.
 - No production results are claimed. Nothing here has run against a live funnel.
